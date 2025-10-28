@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -12,13 +13,33 @@ logger = logging.getLogger(__name__)
 
 
 class ValidationError(Exception):
-    """Custom exception for validation errors."""
     pass
 
 
 class ConversionError(Exception):
-    """Custom exception for conversion errors."""
     pass
+
+
+@dataclass
+class ConversionResult:
+    """Result of a conversion operation."""
+    input_path: Path
+    output_path: Path
+    success: bool = False
+    processing_time: float = 0.0
+    file_size: int = 0
+    original_encoding: str | None = None
+    error_message: str | None = None
+
+
+@dataclass
+class BatchConversionStats:
+    """Statistics for batch conversion."""
+    total_files: int
+    successful: int
+    failed: int
+    total_time: float
+    total_size: int
 
 
 class FileValidator:
