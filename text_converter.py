@@ -60,3 +60,33 @@ class FileValidator:
     @staticmethod
     def ensure_output_directory(output_path: Path) -> None:
         output_path.parent.mkdir(parents=True, exist_ok=True)
+
+
+class ProgressTracker:
+    pass
+
+
+class TextFileConverter:
+
+    def __init__(
+        self,
+        input_path: str,
+        output_path: str,
+        max_workers: int = 4,
+        progress_tracker: ProgressTracker | None = None
+    ):
+        """
+        Initialize the TextFileConverter.
+        
+        Args:
+            input_path: Path to input file or directory
+            output_path: Path to output file or directory
+            max_workers: Maximum number of workers for parallel processing
+            progress_tracker: Custom progress tracker (optional)
+        """
+        self.input_path = FileValidator.validate_input_path(input_path)
+        self.output_path = Path(output_path)
+        self.max_workers = max_workers
+        self.progress_tracker = progress_tracker or ProgressTracker()
+        
+        FileValidator.ensure_output_directory(self.output_path)
