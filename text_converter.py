@@ -16,6 +16,11 @@ class ValidationError(Exception):
     pass
 
 
+class ConversionError(Exception):
+    """Custom exception for conversion errors."""
+    pass
+
+
 class FileValidator:
     """Validates file paths and extensions."""
     
