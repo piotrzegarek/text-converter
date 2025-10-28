@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -90,3 +91,58 @@ class TextFileConverter:
         self.progress_tracker = progress_tracker or ProgressTracker()
         
         FileValidator.ensure_output_directory(self.output_path)
+    
+    def convert(self) -> ConversionResult | list[ConversionResult]:
+        """
+        Convert text file(s) to UTF-8 encoding.
+        """
+        if self.input_path.is_file():
+            FileValidator.validate_txt_extension(self.input_path)
+            return self._convert_file(self.input_path, self.output_path)
+        else:  # is_dir()
+            return self._convert_batch()
+
+    def _convert_file(
+        self,
+        input_file: Path,
+        output_file: Path,
+    ) -> ConversionResult:
+        """
+        Universal function to convert a single file to UTF-8.
+        """
+        start_time = time.time()
+        try:
+            content, original_encoding = self._read_file_with_fallback(input_file)
+            
+            FileValidator.ensure_output_directory(output_file)
+            
+            with open(output_file, 'w', encoding='utf-8') as f:
+                f.write(content)
+            
+            processing_time = time.time() - start_time
+            file_size = input_file.stat().st_size
+            
+            logger.info(f"Successfully converted: {input_file} -> {output_file} (from {original_encoding})")
+            
+            return ConversionResult(
+                input_path=input_file,
+                output_path=output_file,
+                success=True,
+                processing_time=processing_time,
+                file_size=file_size,
+                original_encoding=original_encoding
+            )
+            
+        except Exception as e:
+            error_msg = f"Failed to convert {input_file}: {str(e)}"
+            logger.error(error_msg)
+            return ConversionResult(
+                input_path=input_file,
+                output_path=output_file,
+                success=False,
+                error_message=error_msg,
+                processing_time=time.time() - start_time
+            )
+
+    def _convert_batch(self) -> list[ConversionResult]:
+        pass
