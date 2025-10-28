@@ -93,6 +93,8 @@ class ProgressTracker:
 
 class TextFileConverter:
 
+    FALLBACK_ENCODINGS = ['utf-8', 'utf-8-sig', 'latin1', 'cp1252']
+
     def __init__(
         self,
         input_path: str,
@@ -238,9 +240,7 @@ class TextFileConverter:
     
     def _try_fallback_encodings(self, raw_data: bytes, file_path: Path) -> tuple[str, str]:
         """Try common fallback encodings."""
-        fallback_encodings = ['utf-8', 'utf-8-sig', 'latin1', 'cp1252']
-        
-        for fallback_encoding in fallback_encodings:
+        for fallback_encoding in self.FALLBACK_ENCODINGS:
             try:
                 content = raw_data.decode(fallback_encoding, errors='replace')
                 logger.info(f"Successfully read {file_path} with fallback encoding: {fallback_encoding}")
@@ -266,3 +266,75 @@ class TextFileConverter:
             total_time=total_time,
             total_size=total_size
         )
+
+
+def main():
+    """
+    Command-line interface for the TextFileConverter.
+    
+    Usage:
+        python text_converter.py <input_path> <output_path>
+    """
+    if len(sys.argv) != 3:
+        print("Usage: python text_converter.py <input_path> <output_path>")
+        print("Examples:")
+        print("  python text_converter.py input.txt output.txt")
+        print("  python text_converter.py ./input_dir ./output_dir")
+        sys.exit(1)
+    
+    input_path = sys.argv[1]
+    output_path = sys.argv[2]
+    
+    try:
+        converter = TextFileConverter(
+            input_path=input_path,
+            output_path=output_path,
+            max_workers=4
+        )
+        results = converter.convert()
+        
+        if isinstance(results, ConversionResult):
+            if results.success:
+                print(f"Successfully converted: {results.input_path} -> {results.output_path}")
+                print(f" - Processing time: {results.processing_time:.2f}s")
+                print(f" - File size: {results.file_size} bytes")
+                print(f" - Original encoding: {results.original_encoding}")
+            else:
+                print(f"Conversion failed: {results.error_message}")
+                sys.exit(1)
+        else:
+            stats = converter.get_conversion_stats(results)
+            print(f"\n Conversion Summary:")
+            print(f" - Total files: {stats.total_files}")
+            print(f" - Successful: {stats.successful}")
+            print(f" - Failed: {stats.failed}")
+            print(f" - Total time: {stats.total_time:.2f}s")
+            print(f" - Total size: {stats.total_size:,} bytes")
+            
+            successful_files = [r for r in results if r.success]
+            if successful_files:
+                encodings = {}
+                for result in successful_files:
+                    encoding = result.original_encoding or 'unknown'
+                    encodings[encoding] = encodings.get(encoding, 0) + 1
+                
+                print(f"\n Encoding Summary:")
+                for encoding, count in encodings.items():
+                    print(f" - {encoding}: {count} files")
+            
+            failed_files = [r for r in results if not r.success]
+            if failed_files:
+                print(f"\n Failed files:")
+                for result in failed_files:
+                    print(f" - {result.input_path}: {result.error_message}")
+                sys.exit(1)
+            else:
+                print(f"\n All files converted successfully!")
+        
+    except Exception as e:
+        logger.error(f"Conversion failed: {e}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
