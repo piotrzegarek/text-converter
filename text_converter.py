@@ -216,13 +216,13 @@ class TextFileConverter:
             raw_data = f.read()
         try:
             detected = chardet.detect(raw_data)
-            encoding = detected.get('encoding')
-            confidence = detected.get('confidence')
+            encoding = detected["encoding"]
+            confidence = detected["confidence"]
             
             logger.debug(f"Detected encoding: {encoding} (confidence: {confidence:.2f})")
             
             # Try fallback encodings if confidence is low
-            if confidence and confidence < 0.7:
+            if confidence < 0.7:
                 logger.warning(f"Low confidence ({confidence:.2f}) for encoding {encoding} in file {file_path}")
                 return self._try_fallback_encodings(raw_data, file_path)
             

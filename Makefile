@@ -1,4 +1,4 @@
-.PHONY: build run stop clean convert-single convert-batch help
+.PHONY: build run stop clean convert help
 
 IMAGE_NAME = text-converter
 CONTAINER_NAME = text-converter-container
@@ -36,36 +36,20 @@ clean: stop
 	@docker rmi $(IMAGE_NAME) 2>/dev/null || true
 	@echo "$(SUCCESS)Cleanup completed$(NC)"
 
-convert-single:
-	@if [ -z "$(in)" ] || [ -z "$(out)" ]; then \
-		echo "$(ERROR)Usage: make convert-single in=<input_file> out=<output_file>$(NC)"; \
-		exit 1; \
-	fi
-	@if [ ! -f "$(in)" ]; then \
-		echo "$(ERROR)Input file does not exist: $(in)$(NC)"; \
-		exit 1; \
-	fi
-	@if ! docker ps --format '{{.Names}}' | grep -q "^$(CONTAINER_NAME)$$"; then \
-		echo "$(INFO)Container not running. Starting container...$(NC)"; \
-		$(MAKE) run; \
-	fi
-	@echo "$(INFO)Converting: $(in) -> $(out)$(NC)"
-	@docker exec $(CONTAINER_NAME) python text_converter.py "/app/$(in)" "/app/$(out)"
-
-convert-batch:
+convert:
 	@if [ -z "$(input)" ] || [ -z "$(output)" ]; then \
-		echo "$(ERROR)Usage: make convert-batch input=<input_dir> output=<output_dir>$(NC)"; \
+		echo "$(ERROR)Usage: make convert input=<input_path> output=<output_path>$(NC)"; \
 		exit 1; \
 	fi
-	@if [ ! -d "$(input)" ]; then \
-		echo "$(ERROR)Input directory does not exist: $(input)$(NC)"; \
+	@if [ ! -e "$(input)" ]; then \
+		echo "$(ERROR)Input path does not exist: $(input)$(NC)"; \
 		exit 1; \
 	fi
 	@if ! docker ps --format '{{.Names}}' | grep -q "^$(CONTAINER_NAME)$$"; then \
 		echo "$(INFO)Container not running. Starting container...$(NC)"; \
 		$(MAKE) run; \
 	fi
-	@echo "$(INFO)Converting directory: $(input) -> $(output)$(NC)"
+	@echo "$(INFO)Converting: $(input) -> $(output)$(NC)"
 	@docker exec $(CONTAINER_NAME) python text_converter.py "/app/$(input)" "/app/$(output)"
 
 help:
@@ -78,12 +62,11 @@ help:
 	@echo "  $(SUCCESS)make clean$(NC)                    - Remove Docker image"
 	@echo ""
 	@echo "Conversion:"
-	@echo "  $(SUCCESS)make convert-single in=<file> out=<file>$(NC)"
-	@echo "  $(SUCCESS)make convert-batch input=<dir> output=<dir>$(NC)"
+	@echo "  $(SUCCESS)make convert input=<path> output=<path>$(NC)"
 	@echo ""
 	@echo "Examples:"
-	@echo "  make convert-single in=./input.txt out=./output.txt"
-	@echo "  make convert-batch input=./input_dir output=./output_dir"
+	@echo "  make convert input=./input.txt output=./output.txt"
+	@echo "  make convert input=./input_dir output=./output_dir"
 
 
 INFO = \033[0;36m
