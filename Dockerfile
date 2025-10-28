@@ -10,8 +10,15 @@ RUN groupadd -r appuser && useradd -r -g appuser appuser
 WORKDIR /app
 
 RUN apt-get update && \
-    rm -rf /var/lib/apt/lists/* && \
-    apt-get clean
+    apt-get install -y --no-install-recommends \
+        curl \
+        && rm -rf /var/lib/apt/lists/* \
+        && apt-get clean
+
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.cargo/bin:$PATH"
+
+RUN uv pip install chardet==5.2.0
 
 COPY text_converter.py .
 
