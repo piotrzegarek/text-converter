@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 
 import logging
+import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
+
+import chardet
 
 
 logging.basicConfig(
@@ -201,3 +205,64 @@ class TextFileConverter:
             if file_path.is_file() and file_path.suffix.lower() == '.txt':
                 txt_files.append(file_path)
         return sorted(txt_files)
+
+    def _read_file_with_fallback(self, file_path: Path) -> tuple[str, str]:
+        """
+        Detect the encoding of a text file.
+        """
+        with open(file_path, 'rb') as f:
+            raw_data = f.read()
+        try:
+            detected = chardet.detect(raw_data)
+            encoding = detected.get('encoding')
+            confidence = detected.get('confidence')
+            
+            logger.debug(f"Detected encoding: {encoding} (confidence: {confidence:.2f})")
+            
+            # Try fallback encodings if confidence is low
+            if confidence and confidence < 0.7:
+                logger.warning(f"Low confidence ({confidence:.2f}) for encoding {encoding} in file {file_path}")
+                return self._try_fallback_encodings(raw_data, file_path)
+            
+            try:
+                content = raw_data.decode(encoding, errors='replace')
+                logger.debug(f"Successfully read {file_path} with detected encoding: {encoding}")
+                return content, encoding
+            except (UnicodeDecodeError, UnicodeError):
+                logger.warning(f"Failed to decode {file_path} with detected encoding {encoding}, trying fallbacks")
+                return self._try_fallback_encodings(raw_data, file_path)
+            
+        except Exception as e:
+            raise ConversionError(f"Cannot read file {file_path}: {str(e)}")
+    
+    
+    def _try_fallback_encodings(self, raw_data: bytes, file_path: Path) -> tuple[str, str]:
+        """Try common fallback encodings."""
+        fallback_encodings = ['utf-8', 'utf-8-sig', 'latin1', 'cp1252']
+        
+        for fallback_encoding in fallback_encodings:
+            try:
+                content = raw_data.decode(fallback_encoding, errors='replace')
+                logger.info(f"Successfully read {file_path} with fallback encoding: {fallback_encoding}")
+                return content, fallback_encoding
+            except (UnicodeDecodeError, UnicodeError):
+                continue
+        
+        content = raw_data.decode('utf-8', errors='replace')
+        logger.warning(f"Used UTF-8 with replacement characters for {file_path}")
+        return content, 'utf-8'
+    
+    def get_conversion_stats(self, results: list[ConversionResult]) -> BatchConversionStats:
+        total_files = len(results)
+        successful = sum(1 for r in results if r.success)
+        failed = total_files - successful
+        total_time = sum(r.processing_time for r in results)
+        total_size = sum(r.file_size for r in results)
+        
+        return BatchConversionStats(
+            total_files=total_files,
+            successful=successful,
+            failed=failed,
+            total_time=total_time,
+            total_size=total_size
+        )
