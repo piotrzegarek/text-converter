@@ -64,7 +64,27 @@ class FileValidator:
 
 
 class ProgressTracker:
-    pass
+    
+    def __init__(self):
+        self.current = 0
+        self.total = 0
+        self.start_time = 0
+    
+    def start(self, total: int) -> None:
+        self.total = total
+        self.current = 0
+        self.start_time = time.time()
+        logger.info(f"Starting conversion of {total} files...")
+    
+    def update(self, increment: int = 1) -> None:
+        self.current += increment
+        percentage = (self.current / self.total) * 100
+        elapsed = time.time() - self.start_time
+        logger.info(f"Progress: {self.current}/{self.total} ({percentage:.1f}%) - {elapsed:.1f}s")
+    
+    def finish(self) -> None:
+        total_time = time.time() - self.start_time
+        logger.info(f"Conversion completed in {total_time:.1f}s")
 
 
 class TextFileConverter:
@@ -145,4 +165,39 @@ class TextFileConverter:
             )
 
     def _convert_batch(self) -> list[ConversionResult]:
-        pass
+        txt_files = self._get_txt_files()
+        results = []
+        if not txt_files:
+            logger.warning(f"No .txt files found in {self.input_path}")
+            return results
+        
+        logger.info(f"Found {len(txt_files)} .txt files to convert")
+        self.progress_tracker.start(len(txt_files))
+        
+        with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+            future_to_file = {
+                executor.submit(self._convert_single_file_in_batch, file_path): file_path
+                for file_path in txt_files
+            }
+            
+            for future in as_completed(future_to_file):
+                result = future.result()
+                results.append(result)
+                self.progress_tracker.update()
+        
+        self.progress_tracker.finish()
+        return results
+
+    def _convert_single_file_in_batch(self, input_file: Path) -> ConversionResult:
+        """Convert a single file within batch operation."""
+        relative_path = input_file.relative_to(self.input_path)
+        output_file = self.output_path / relative_path
+        return self._convert_file(input_file, output_file)
+
+    def _get_txt_files(self) -> list[Path]:
+        """Get all .txt files from input directory."""
+        txt_files = []
+        for file_path in self.input_path.rglob('*.txt'):
+            if file_path.is_file() and file_path.suffix.lower() == '.txt':
+                txt_files.append(file_path)
+        return sorted(txt_files)
